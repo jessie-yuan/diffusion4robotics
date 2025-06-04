@@ -14,7 +14,7 @@ defaults:
 
 hydra:
   run:
-    dir: bc_finetune/${exp_name}/${hydra:runtime.choices.task}_${hydra:runtime.choices.agent/features}_${now:%Y-%m-%d_%H-%M-%S}
+    dir: /data/ken/${exp_name}/${hydra:runtime.choices.task}_${hydra:runtime.choices.agent/features}_${now:%Y-%m-%d_%H-%M-%S}
   sweep:
     dir: ${base:}/../bc_finetune/${exp_name}/${now:%Y-%m-%d_%H-%M-%S}
     subdir: run${hydra:job.num}_${hydra:runtime.choices.task}_${hydra:runtime.choices.agent/features}
@@ -22,13 +22,13 @@ hydra:
 rt: ${hydra:runtime.choices.agent/features}
 
 exp_name: test
-checkpoint_path: ${exp_name}.ckpt
+checkpoint_path: /data/ken/test_new/${exp_name}.ckpt
 batch_size: 100
 num_workers: 10
 lr: 0.0001
-max_iterations: 50000
-eval_freq: 10000
-save_freq: 10000
+max_iterations: 10000
+eval_freq: 1000
+save_freq: 1000
 schedule_freq: 1
 devices: 1
 seed: 292285

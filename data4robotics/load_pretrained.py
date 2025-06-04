@@ -6,7 +6,7 @@
 
 import os, torch, data4robotics
 from torchvision import transforms
-from data4robotics.models import vit
+#from data4robotics.models import vit
 from data4robotics.models import resnet
 
 
