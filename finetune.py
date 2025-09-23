@@ -26,7 +26,7 @@ def bc_finetune(cfg: DictConfig):
             f.write(agent_yaml)
         
         agent = hydra.utils.instantiate(cfg.agent)
-        trainer = hydra.utils.instantiate(cfg.trainer, model=agent, device_id=0)
+        trainer = hydra.utils.instantiate(cfg.trainer, model=agent, device_id=1)
 
         # build task, replay buffer, and dataloader
         task = hydra.utils.instantiate(cfg.task, batch_size=cfg.batch_size,
@@ -87,7 +87,7 @@ def bc_finetune(cfg: DictConfig):
                 trainer.save_checkpoint(cfg.checkpoint_path, misc.GLOBAL_STEP)
                 return
             elif misc.GLOBAL_STEP % cfg.save_freq == 0:
-                trainer.save_checkpoint(cfg.checkpoint_path, misc.GLOBAL_STEP)
+                trainer.save_checkpoint(f'{cfg.checkpoint_path}/step_{misc.GLOBAL_STEP}.ckpt', misc.GLOBAL_STEP)
 
     # gracefully handle and log errors
     except:

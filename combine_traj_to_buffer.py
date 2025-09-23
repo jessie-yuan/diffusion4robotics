@@ -16,29 +16,30 @@ import functools
 import h5py
 from scipy.spatial.transform import Rotation as R
 
-def eef_pose_to_state(T, gripper):
-    # Extract translation
-    x, y, z = T[:3, 3]
+# def eef_pose_to_state(T, gripper):
+#     # Extract translation
+#     x, y, z = T[:3, 3]
     
-    # Extract rotation matrix and convert to quaternion
-    rotation_matrix = T[:3, :3]
-    quat = R.from_matrix(rotation_matrix).as_quat()  # Returns [qx, qy, qz, qw]
+#     # Extract rotation matrix and convert to quaternion
+#     rotation_matrix = T[:3, :3]
+#     quat = R.from_matrix(rotation_matrix).as_quat()  # Returns [qx, qy, qz, qw]
     
-    # Concatenate into final state
-    eef_state = np.concatenate(([x, y, z], quat, [gripper]))
-    return eef_state
+#     # Concatenate into final state
+#     eef_state = np.concatenate(([x, y, z], quat, [gripper]))
+#     return eef_state
 
-def extract_traj_from_hdf5(f):
-    data = f['data']
+def extract_traj_from_hdf5(demo):
     # For example, a dataset containing an array of dict-like steps
+    obs = demo['obs']
     traj_list = []
-    for i in range(len(data["actions"])):
-        eef_state = eef_pose_to_state(data['ee_states'][i].reshape(4,4).T, data["gripper_states"][i])
-        state = {"cam_0": data["camera_0"][i],
-            "cam_1": data["camera_1"][i],
+    for i in range(len(demo["actions"])):
+        # eef_state = eef_pose_to_state(data['ee_states'][i].reshape(4,4).T, data["gripper_states"][i])
+        eef_state = np.concatenate((obs["robot0_eef_pos"][i], obs["robot0_eef_quat"][i], obs["robot0_gripper_qpos"][i]))
+        state = {"cam_0": obs["agentview_image"][i],
+            "cam_1": obs["robot0_eye_in_hand_image"][i],
             "state": eef_state,
-            "joint_state": data["joint_states"][i]}
-        traj_list.append([state, data["actions"][i], 0])
+            "joint_state": obs["robot0_joint_pos"][i]}
+        traj_list.append([state, demo["actions"][i], 0])
     return [traj_list]
 
 def convert_trajectories(
@@ -57,12 +58,16 @@ def convert_trajectories(
         with h5py.File(file, "r") as f:
             # Assuming each file contains a trajectory dataset
             # You need to adjust this based on your HDF5 structure
-            traj_data = extract_traj_from_hdf5(f)
-            traj_buffer = ReplayBuffer.load_traj_list(traj_data)
-            if out_buffer:
-                out_buffer.append_traj_list(traj_buffer.to_traj_list())
-            else:
-                out_buffer = traj_buffer
+            data = f['data']
+            all_demo_names = list(data.keys())
+            for demo_name in all_demo_names:
+                print(f"Processing demo {demo_name} in file {file}")
+                traj_data = extract_traj_from_hdf5(data[demo_name])
+                traj_buffer = ReplayBuffer.load_traj_list(traj_data)
+                if out_buffer:
+                    out_buffer.append_traj_list(traj_buffer.to_traj_list())
+                else:
+                    out_buffer = traj_buffer
     
     new_traj_list = []
     for old_traj in tqdm(
@@ -141,10 +146,13 @@ def convert_trajectories(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--root_dir",
+        "--hdf5-files",
+        nargs="+",
+    )
+
+    parser.add_argument(
+        "--output-dir",
         type=str,
-        default="/data",
-        help="Root directory for separate trajectories",
     )
 
     args = parser.parse_args()
@@ -152,11 +160,13 @@ if __name__ == "__main__":
     demo_type = "real_data"
     image_postprocess = None
 
-    traj_dir = Path(args.root_dir)
-    hdf5_files = []    
-    hdf5_files.extend(Path(traj_dir).glob("*.hdf5"))
+    # traj_dir = Path(args.root_dir)
+    # hdf5_files = []    
+    # hdf5_files.extend(Path(traj_dir).glob("*image.hdf5"))
+    hdf5_files = [Path(f) for f in args.hdf5_files]
+
     output_path = Path(
-        args.root_dir,
+        args.output_dir,
         "buffers",
         "buffer.pkl",
     )
