@@ -70,14 +70,14 @@ def create_wandb_run(wandb_cfg, job_config, run_id=None):
 
 
 def init_job(cfg):
-    cfg_yaml = OmegaConf.to_yaml(cfg)
+    cfg_yaml = OmegaConf.to_yaml(cfg, resolve=True)
     if os.path.exists('exp_config.yaml'):
-        old_config = yaml.safe_load(open('exp_config.yaml', 'r'))
+        old_config = yaml.full_load(open('exp_config.yaml', 'r'))
         create_wandb_run(cfg.wandb, old_config['params'], old_config['wandb_id'])
         resume_model = cfg.checkpoint_path
         assert os.path.exists(resume_model), '{} does not exist!'.format(cfg.checkpoint_path)
     else:
-        params = yaml.safe_load(cfg_yaml)
+        params = OmegaConf.to_container(cfg, resolve=True)
         wandb_id = create_wandb_run(cfg.wandb, params)
         save_dict = dict(wandb_id=wandb_id, params=params)
         yaml.dump(save_dict, open('exp_config.yaml', 'w'))

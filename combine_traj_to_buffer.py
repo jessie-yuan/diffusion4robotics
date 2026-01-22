@@ -39,6 +39,7 @@ def extract_traj_from_hdf5(demo):
             "cam_1": obs["robot0_eye_in_hand_image"][i],
             "state": eef_state,
             "joint_state": obs["robot0_joint_pos"][i]}
+        # TODO: potentially change quat rep to rot6d look at preferencediffusion combine_trajs_to_buffer and manimo/manimo/scripts/callback_wrappers.py get_action function
         traj_list.append([state, demo["actions"][i], 0])
     return [traj_list]
 

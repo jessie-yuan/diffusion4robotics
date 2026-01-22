@@ -103,7 +103,7 @@ class IterableWrapper(IterableDataset):
 
 
 class RobobufReplayBuffer(ReplayBuffer):
-    def __init__(self, buffer_path, transform=None, n_test_trans=500, mode='train', 
+    def __init__(self, buffer_path, transform=None, n_test_trans=500, mode='train',
                  ac_chunk=1, cam_indexes=[0], past_frames=0, ac_dim=7):
         assert mode in ('train', 'test'), "Mode must be train/test"
         with open(buffer_path, 'rb') as f:
@@ -124,7 +124,7 @@ class RobobufReplayBuffer(ReplayBuffer):
         # split data according to mode
         index_list = index_list[n_test_trans:] if mode == 'train' \
                      else index_list[:n_test_trans]
-        
+
         self.transform = transform
         self.s_a_mask = []
         print(f'Building {mode} buffer with cam_indexes={cam_indexes}')
@@ -153,3 +153,97 @@ class RobobufReplayBuffer(ReplayBuffer):
 
             loss_mask = np.array(loss_mask, dtype=np.float32)
             self.s_a_mask.append(((i_t, o_t), a_t, loss_mask))
+
+
+class BaseActionReplayBuffer(RobobufReplayBuffer):
+    """
+    Base replay buffer that extracts base policy actions from the reward slot.
+
+    The buffer stores base policy actions in the 'reward' slot of transitions.
+    This class extracts them and returns them as base_policy_actions.
+
+    Returns format: ((imgs, obs), actions, base_policy_actions)
+    """
+
+    def __init__(self, buffer_path, transform=None, n_test_trans=500, mode='train',
+                 ac_chunk=1, cam_indexes=[0], past_frames=0, ac_dim=7):
+        assert mode in ('train', 'test'), "Mode must be train/test"
+        with open(buffer_path, 'rb') as f:
+            buf = RB.load_traj_list(pkl.load(f))
+        assert len(buf) > n_test_trans, "Not enough transitions!"
+
+        norm_file = os.path.join(os.path.dirname(buffer_path), 'ac_norm.json')
+        if os.path.exists(norm_file):
+            shutil.copyfile(norm_file, './ac_norm.json')
+
+        # shuffle the list with the fixed seed
+        rng = random.Random(BUF_SHUFFLE_RNG)
+
+        # get and shuffle list of buf indices
+        index_list = list(range(len(buf)))
+        rng.shuffle(index_list)
+
+        # split data according to mode
+        index_list = index_list[n_test_trans:] if mode == 'train' \
+                     else index_list[:n_test_trans]
+
+        self.transform = transform
+        self.s_a_mask = []
+        print(f'Building {mode} buffer with cam_indexes={cam_indexes}')
+        for idx in tqdm.tqdm(index_list):
+            t = buf[idx]
+
+            loop_t, chunked_actions = t, []
+            base_action = t.reward  # Base policy action is stored in reward slot
+
+            for _ in range(ac_chunk):
+                chunked_actions.append(loop_t.action[None])
+                loop_t = loop_t.next
+
+                if loop_t is None:
+                    break
+
+            if len(chunked_actions) < ac_chunk:
+                for _ in range(ac_chunk - len(chunked_actions)):
+                    chunked_actions.append(chunked_actions[-1])
+
+            i_t = {f'cam{i}': _get_imgs(t, cam_idx, past_frames) \
+                    for i, cam_idx in enumerate(cam_indexes)}
+            o_t = t.obs.state
+            a_t = np.concatenate(chunked_actions, 0).astype(np.float32)
+            assert ac_dim == a_t.shape[-1]
+
+            base_a_t = np.array(base_action, dtype=np.float32)
+            self.s_a_mask.append(((i_t, o_t), a_t, base_a_t))
+
+    def __getitem__(self, idx):
+        (i_t, o_t), a_t, base_a_t = self.s_a_mask[idx]
+
+        i_t = {k: _img_to_tensor(v) for k, v in i_t.items()}
+        if self.transform is not None:
+            i_t = {k: self.transform(v) for k, v in i_t.items()}
+
+        o_t, a_t, base_a_t = _to_tensor(o_t), _to_tensor(a_t), _to_tensor(base_a_t)
+        return (i_t, o_t), a_t, base_a_t
+
+
+# Alias for backwards compatibility
+ResidualPolicyReplayBuffer = BaseActionReplayBuffer
+
+
+class ClassifierReplayBuffer(BaseActionReplayBuffer):
+    """
+    Replay buffer for binary classification tasks.
+
+    Extends BaseActionReplayBuffer and converts actions to binary labels.
+    Returns format: ((imgs, obs), labels, base_policy_actions)
+    """
+
+    def __getitem__(self, idx):
+        (imgs, obs), actions, base_policy_actions = super().__getitem__(idx)
+
+        # Convert actions to labels - squeeze to get scalar
+        # For classification with ac_chunk=1 and ac_dim=1, this converts (1,1) -> scalar
+        labels = actions.squeeze()
+
+        return (imgs, obs), labels, base_policy_actions

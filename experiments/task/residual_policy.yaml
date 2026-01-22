@@ -1,0 +1,35 @@
+# Copyright (c) Sudeep Dasari, 2023
+#
+# This source code is licensed under the MIT license found in the
+# LICENSE file in the root directory of this source tree.
+
+# Task config for residual policy training
+# This task predicts 7-dimensional action residuals from observations
+
+_target_: data4robotics.task.ResidualPolicyTask
+obs_dim: 9  # Adjust based on your observation space (e.g., eef_pos + eef_quat + gripper)
+ac_dim: 7   # 7-dimensional action vectors
+n_cams: ${len:${task.train_buffer.cam_indexes}}
+
+
+train_buffer:
+  _target_: data4robotics.replay_buffer.ResidualPolicyReplayBuffer
+  buffer_path: ${buffer_path}
+  transform: ${transform:${train_transform}}
+  n_test_trans: 10
+  ac_chunk: ${ac_chunk}
+  mode: train
+  cam_indexes: [0, 1]  # Camera indexes to use
+  past_frames: ${add:${img_chunk},-1}
+  ac_dim: ${task.ac_dim}
+
+test_buffer:
+  _target_: data4robotics.replay_buffer.ResidualPolicyReplayBuffer
+  buffer_path: ${buffer_path}
+  transform: ${transform:preproc}
+  n_test_trans: 10
+  ac_chunk: ${ac_chunk}
+  mode: test
+  cam_indexes: ${task.train_buffer.cam_indexes}
+  past_frames: ${add:${img_chunk},-1}
+  ac_dim: ${task.ac_dim}

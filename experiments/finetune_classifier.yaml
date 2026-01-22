@@ -1,0 +1,47 @@
+# Copyright (c) Sudeep Dasari, 2023
+#
+# This source code is licensed under the MIT license found in the
+# LICENSE file in the root directory of this source tree.
+
+
+defaults:
+  - agent: classifier
+  - task: intervention_classifier  # Replace with your classification task
+  - trainer: classifier
+  - override hydra/launcher: slurm
+  - _self_
+
+
+hydra:
+  run:
+    dir: /home/jessie/diffusion4robotics/diffusion_data/${hydra:runtime.choices.task}_classifier_${now:%Y-%m-%d_%H-%M-%S}
+  sweep:
+    dir: ${base:}/../classifier_finetune/${exp_name}/${now:%Y-%m-%d_%H-%M-%S}
+    subdir: run${hydra:job.num}_${hydra:runtime.choices.task}_${hydra:runtime.choices.agent/features}
+
+rt: ${hydra:runtime.choices.agent/features}
+
+# include timestap in exp name
+exp_name: intervention_classifier_finetune_${hydra:now:%Y%m%d_%H%M%S}
+# use run directory for checkpointing
+checkpoint_path: ${hydra:run.dir}/checkpoints
+batch_size: 64
+num_workers: 10
+lr: 0.0001
+max_iterations: 11000
+eval_freq: 1000
+save_freq: 5000
+schedule_freq: 1
+devices: 1
+seed: 292285
+
+buffer_path: /home/jessie/robomimic/datasets/classification_buffer/buffers/buffer.pkl
+img_chunk: 1  # number of image timesteps to use (including current one)
+train_transform: medium
+
+wandb:
+  name: null
+  project: data_proj_classifier
+  group: ${exp_name}
+  sweep_name_prefix: eval
+  debug: False

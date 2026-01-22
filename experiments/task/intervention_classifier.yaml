@@ -1,0 +1,37 @@
+# Copyright (c) Sudeep Dasari, 2023
+#
+# This source code is licensed under the MIT license found in the
+# LICENSE file in the root directory of this source tree.
+
+# Task config for intervention classification
+# The buffer stores intervention labels (0 or 1) as "actions"
+# obs_dim matches the state dimension from your buffer (eef_pos + eef_quat + gripper + joint_pos)
+
+_target_: data4robotics.task.ClassifierTask
+compute_train_metrics: true  # Set to false to skip train metrics
+train_eval_batches: 10       # Number of train batches to evaluate (for speed)
+obs_dim: 9  # Adjust based on your actual state dimension (3 pos + 4 quat + 1 gripper + 6 joint = 14)
+ac_dim: 1    # Binary labels stored as actions
+n_cams: ${len:${task.train_buffer.cam_indexes}}
+
+train_buffer:
+  _target_: data4robotics.replay_buffer.ClassifierReplayBuffer
+  buffer_path: ${buffer_path}
+  transform: ${transform:${train_transform}}
+  n_test_trans: 500
+  ac_chunk: 1  # Single label per timestep
+  mode: train
+  cam_indexes: [0, 1]  # Using both cam_0 and cam_1 from your buffer
+  past_frames: ${add:${img_chunk},-1}
+  ac_dim: ${task.ac_dim}
+
+test_buffer:
+  _target_: data4robotics.replay_buffer.ClassifierReplayBuffer
+  buffer_path: ${buffer_path}
+  transform: ${transform:preproc}
+  n_test_trans: 500
+  ac_chunk: 1
+  mode: test
+  cam_indexes: ${task.train_buffer.cam_indexes}
+  past_frames: ${add:${img_chunk},-1}
+  ac_dim: ${task.ac_dim}

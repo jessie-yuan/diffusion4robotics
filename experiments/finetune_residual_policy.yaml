@@ -1,0 +1,48 @@
+# Copyright (c) Sudeep Dasari, 2023
+#
+# This source code is licensed under the MIT license found in the
+# LICENSE file in the root directory of this source tree.
+
+
+defaults:
+  - agent: residual_policy
+  - task: residual_policy  # Replace with your task config
+  - trainer: residual_policy
+  - override hydra/launcher: slurm
+  - _self_
+
+
+hydra:
+  run:
+    dir: /home/jessie/diffusion4robotics/diffusion_data/${hydra:runtime.choices.task}_residual_${now:%Y-%m-%d_%H-%M-%S}
+  sweep:
+    dir: ${base:}/../residual_finetune/${exp_name}/${now:%Y-%m-%d_%H-%M-%S}
+    subdir: run${hydra:job.num}_${hydra:runtime.choices.task}_${hydra:runtime.choices.agent/features}
+
+rt: ${hydra:runtime.choices.agent/features}
+
+# include timestamp in exp name
+exp_name: residual_policy_finetune_${hydra:now:%Y%m%d_%H%M%S}
+# use run directory for checkpointing
+checkpoint_path: ${hydra:run.dir}/checkpoints
+batch_size: 64
+num_workers: 10
+lr: 0.0001
+max_iterations: 11000
+eval_freq: 1000
+save_freq: 5000
+schedule_freq: 1
+devices: 1
+seed: 292285
+
+buffer_path: /home/jessie/robomimic/datasets/residual_buffer/buffers/buffer.pkl
+ac_chunk: 1  # Single action prediction per timestep
+img_chunk: 1  # number of image timesteps to use (including current one)
+train_transform: medium
+
+wandb:
+  name: null
+  project: data_proj_residual_policy
+  group: ${exp_name}
+  sweep_name_prefix: eval
+  debug: False

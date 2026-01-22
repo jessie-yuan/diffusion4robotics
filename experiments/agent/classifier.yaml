@@ -1,0 +1,52 @@
+# Copyright (c) Sudeep Dasari, 2023
+#
+# This source code is licensed under the MIT license found in the
+# LICENSE file in the root directory of this source tree.
+
+
+defaults:
+  - features: robomimic
+  - _self_
+
+_target_: data4robotics.classifier_agent.ClassifierAgent
+
+classifier:
+  _target_: data4robotics.models.classifier.BinaryClassifier
+  in_dim: 640  # shared_mlp output (512) + base_action_mlp output (128)
+
+shared_mlp: [512, 512]
+base_action_mlp: [128]  # Base policy actions (dim 7) -> 128
+odim: ${task.obs_dim}
+n_cams: ${task.n_cams}
+use_obs: True
+dropout: 0.2
+
+# Transfer learning from pretrained model
+# Set pretrained_path to load visual encoder and shared MLP weights from a pretrained checkpoint
+# The classifier head will be randomly initialized and trained from scratch
+pretrained_path: /home/jessie/diffusion4robotics/diffusion_data/end_effector_robomimic_2025-11-04_17-23-52/checkpoints/step_50000.ckpt
+restore_shared_mlp: true  # Set to false to only restore visual features
+
+# Class weighting for imbalanced datasets
+# Set pos_weight = num_negatives / num_positives to balance classes
+# Example: if you have 90% negatives and 10% positives, use pos_weight: 9.0
+# Set to null for no class weighting (default)
+pos_weight: 29.8970
+# Class distribution:
+#   Negative (0): 22,064 (96.76%)
+#   Positive (1): 738 (3.24%)
+#   Imbalance ratio: 29.90:1
+#   Recommended pos_weight: 29.8970
+
+# Class distribution:
+#   Negative (0): 21,936 (96.20%)
+#   Positive (1): 866 (3.80%)
+#   Imbalance ratio: 25.33:1
+#   Recommended pos_weight: 25.3303
+
+# pos_weight: 16.4594
+# # Class distribution:
+# #   Negative (0): 21,496 (94.27%)
+# #   Positive (1): 1,306 (5.73%)
+# #   Imbalance ratio: 16.46:1
+# #   Recommended pos_weight: 16.4594
