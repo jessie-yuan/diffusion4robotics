@@ -16,7 +16,7 @@ Images → ViT-Base → Shared MLP (512→512) → Binary Classifier → BCE Los
 
 Your task dataloader should return batches in this format:
 ```python
-batch = ((imgs, obs), labels)
+batch = ((imgs, obs), labels, base_actions)
 # imgs: dict of {cam0: (B,C,H,W), cam1: (B,C,H,W), ...}
 # obs: (B, obs_dim)
 # labels: (B,) binary labels {0, 1}
